@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- ============ CONVERTE IMAGEM - VERSÃO 6 ============ -->
+<!-- ============ CONVERTE IMAGEM - VERSÃO 7 ============ -->
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
@@ -71,6 +71,9 @@ canvas.previa,img.previa{display:block;max-width:100%;margin:12px auto 0;touch-a
       <input type="file" id="arquivo" accept="image/*,.jpg,.jpeg,.jfif,.png,.apng,.webp,.avif,.bmp,.gif,.ico,.cur,.svg,.heic,.heif,.tif,.tiff,.psd,.pdf">
     </label>
 
+    <!-- PREVIEW da imagem escolhida -->
+    <img id="previaConv" class="previa" alt="Preview da imagem escolhida" style="max-height:320px" hidden>
+
     <label for="formato"><p>Converter para</p></label>
     <!-- LISTA "CONVERTER PARA" -->
     <select id="formato">
@@ -124,13 +127,28 @@ const $ = id => document.getElementById(id);
 let arquivo = null;
 
 /* ---------- ESCOLHER A IMAGEM ---------- */
-function escolher(f){
+let vezPrevia = 0;
+async function escolher(f){
   if(!f) return;
+  const minha = ++vezPrevia;
   arquivo = f;
   $("nome").textContent = f.name;
-  $("converter").disabled = false;
+  $("converter").disabled = true;
   $("resultado").innerHTML = "";
-  $("status").textContent = "";
+  $("previaConv").hidden = true;
+  $("status").textContent = "Abrindo a imagem...";
+  /* mostra o preview (no PDF, a primeira página) */
+  try{
+    const c = (await lerArquivo(f))[0];
+    if(minha!==vezPrevia) return;
+    $("previaConv").src = c.toDataURL("image/png");
+    $("previaConv").hidden = false;
+    $("status").textContent = "";
+  }catch(erro){
+    if(minha!==vezPrevia) return;
+    $("status").textContent = "Não foi possível mostrar o preview desse arquivo.";
+  }
+  $("converter").disabled = false;
 }
 $("arquivo").onchange = e => escolher(e.target.files[0]);
 /* arrastar e soltar (computador) */
@@ -412,15 +430,22 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
   });
 });
 /* arrastar e soltar vale só na aba Converter */
-document.ondrop = e => { e.preventDefault(); if(!$("aba-converter").hidden && !$("arquivo").disabled) escolher(e.dataTransfer.files[0]); };
+document.ondrop = e => {
+  e.preventDefault();
+  const f = e.dataTransfer.files[0];
+  if($("aba-converter").hidden) abrirTransp(f);
+  else if(!$("arquivo").disabled) escolher(f);
+};
 const semExtensao = f => f.name.replace(/\.[^.]+$/,"");
 
 /* ================= TRANSPARÊNCIA ================= */
 const telaT = $("telaTransp"), ctxT = telaT.getContext("2d",{willReadFrequently:true});
 let original = null, ponto = null, nomeT = "", vez = 0;
 
-$("arqTransp").onchange = async e => {
-  const f = e.target.files[0];
+$("arqTransp").onchange = e => abrirTransp(e.target.files[0]);
+
+/* abre a imagem na aba Transparência (escolhendo ou arrastando) */
+async function abrirTransp(f){
   if(!f) return;
   try{
     const c = (await lerArquivo(f))[0];
@@ -434,7 +459,7 @@ $("arqTransp").onchange = async e => {
   }catch(erro){
     $("statusTransp").textContent = "Não foi possível abrir essa imagem.";
   }
-};
+}
 
 /* guarda o ponto tocado */
 telaT.onclick = e => {
